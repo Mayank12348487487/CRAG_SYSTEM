@@ -16,6 +16,7 @@ export default function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (loading) return
     setLoading(true)
     try {
       const endpoint = mode === 'login' ? '/auth/login' : '/auth/register'
@@ -36,11 +37,32 @@ export default function Login() {
   }
 
   return (
-    <div className="login-studio">
+    <div className="login-studio" aria-busy={loading}>
       <div className="studio-grid" />
       <div className="studio-vignette" />
 
-      <div className="login-shell">
+      {loading && (
+        <div className="auth-loading-overlay" role="status" aria-live="polite">
+          <div className="auth-loading-card glass-strong">
+            <div className="auth-loader-rings" aria-hidden="true">
+              <span className="loader-ring ring-outer" />
+              <span className="loader-ring ring-inner" />
+              <span className="loader-core-dot" />
+            </div>
+            <h3 className="auth-loading-title">
+              {mode === 'login' ? 'Signing you in...' : 'Creating your account...'}
+            </h3>
+            <p className="auth-loading-sub">
+              Verifying credentials &amp; preparing your workspace
+            </p>
+            <div className="auth-loading-bar">
+              <div className="auth-loading-bar-fill" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="login-shell" inert={loading ? '' : undefined}>
         {/* Left: Interactive 3D Model Showcase */}
         <section className="login-showcase fade-in">
           <div className="showcase-badge">
@@ -92,6 +114,7 @@ export default function Login() {
                 type="button"
                 className={`tab-btn ${mode === 'login' ? 'active' : ''}`}
                 onClick={() => setMode('login')}
+                disabled={loading}
               >
                 Sign In
               </button>
@@ -100,6 +123,7 @@ export default function Login() {
                 type="button"
                 className={`tab-btn ${mode === 'register' ? 'active' : ''}`}
                 onClick={() => setMode('register')}
+                disabled={loading}
               >
                 Register
               </button>
@@ -116,6 +140,7 @@ export default function Login() {
                     placeholder="mayank_joshi"
                     value={form.username}
                     onChange={(e) => setForm({ ...form, username: e.target.value })}
+                    disabled={loading}
                     required
                   />
                 </div>
@@ -130,6 +155,7 @@ export default function Login() {
                   placeholder="you@domain.com"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  disabled={loading}
                   required
                 />
               </div>
@@ -143,6 +169,7 @@ export default function Login() {
                   placeholder="••••••••"
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  disabled={loading}
                   required
                   minLength={6}
                 />
@@ -174,6 +201,7 @@ export default function Login() {
                 type="button"
                 className="link-btn"
                 onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
+                disabled={loading}
               >
                 {mode === 'login' ? 'Register now' : 'Sign in'}
               </button>
