@@ -15,7 +15,7 @@ from chat import router as chat_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    #await init_db()
+    await init_db()
     yield
     # Shutdown (cleanup if needed)
 
@@ -28,13 +28,19 @@ app = FastAPI(
 )
 
 # CORS — allow React dev server and deployed frontend
+_allowed_origins = [
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "https://crag-system-pdf.onrender.com",
+]
+_frontend_url = os.getenv("FRONTEND_URL")
+if _frontend_url:
+    _allowed_origins.append(_frontend_url.rstrip("/"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:3000",
-        "https://crag-system-pdf.onrender.com",
-    ],
+    allow_origins=_allowed_origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

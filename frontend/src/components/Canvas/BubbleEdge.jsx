@@ -29,16 +29,12 @@ export default function BubbleEdge({
         d={edgePath}
         markerEnd={markerEnd}
       />
-      
-      {/* Multiple smaller moving bubble particles */}
-      <circle r="3" fill="#3498db" style={{ filter: 'drop-shadow(0 0 4px #3498db)' }}>
-        <animateMotion dur="2.5s" repeatCount="indefinite" path={edgePath} begin="0s" />
+
+      <circle r="3.2" fill="#e07a3c" style={{ filter: 'drop-shadow(0 0 6px #e07a3c)' }}>
+        <animateMotion dur="2.4s" repeatCount="indefinite" path={edgePath} begin="0s" />
       </circle>
-      <circle r="3" fill="#3498db" style={{ filter: 'drop-shadow(0 0 4px #3498db)' }}>
-        <animateMotion dur="2.5s" repeatCount="indefinite" path={edgePath} begin="0.8s" />
-      </circle>
-      <circle r="3" fill="#3498db" style={{ filter: 'drop-shadow(0 0 4px #3498db)' }}>
-        <animateMotion dur="2.5s" repeatCount="indefinite" path={edgePath} begin="1.6s" />
+      <circle r="2.6" fill="#2dd4bf" style={{ filter: 'drop-shadow(0 0 5px #2dd4bf)' }}>
+        <animateMotion dur="2.4s" repeatCount="indefinite" path={edgePath} begin="1.2s" />
       </circle>
     </>
   )

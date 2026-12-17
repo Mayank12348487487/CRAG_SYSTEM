@@ -1,45 +1,59 @@
-/* ── Design Tokens ──────────────────────────────────────────────────────────── */
+/* ── Obsidian & Copper Studio Design Tokens ──────────────────────────────── */
 :root {
-  /* Colors */
-  --bg-primary: #07071a;
-  --bg-secondary: #0d0d2b;
-  --bg-card: rgba(255, 255, 255, 0.04);
-  --bg-card-hover: rgba(255, 255, 255, 0.07);
-  --bg-glass: rgba(13, 13, 43, 0.85);
+  /* Surfaces */
+  --bg-primary: #0b0c0f;
+  --bg-secondary: #12141a;
+  --bg-elevated: #171a22;
+  --bg-card: rgba(23, 26, 34, 0.78);
+  --bg-card-hover: rgba(31, 35, 46, 0.9);
+  --bg-glass: rgba(16, 18, 24, 0.88);
 
-  --accent-purple: #6c63ff;
-  --accent-cyan: #00d4ff;
-  --accent-pink: #ff63c7;
-  --accent-green: #00ffaa;
+  /* Accents — Burnt Copper, Warm Brass, Patina Teal, Signal Coral */
+  --accent-primary: #e07a3c;
+  --accent-secondary: #2dd4bf;
+  --accent-brass: #f4a261;
+  --accent-coral: #e76f51;
+  --accent-steel: #8c96a8;
 
-  --gradient-main: linear-gradient(135deg, #6c63ff 0%, #00d4ff 100%);
-  --gradient-card: linear-gradient(135deg, rgba(108,99,255,0.15) 0%, rgba(0,212,255,0.08) 100%);
+  /* Compatibility aliases */
+  --accent-purple: #e07a3c;
+  --accent-cyan: #2dd4bf;
+  --accent-pink: #e76f51;
+  --accent-green: #2dd4bf;
 
-  --text-primary: #f0f0ff;
-  --text-secondary: #9898b8;
-  --text-muted: #5a5a7a;
+  --gradient-main: linear-gradient(135deg, #e07a3c 0%, #f4a261 100%);
+  --gradient-teal: linear-gradient(135deg, #0d9488 0%, #2dd4bf 100%);
+  --gradient-card: linear-gradient(160deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
 
-  --border: rgba(108, 99, 255, 0.2);
-  --border-hover: rgba(108, 99, 255, 0.5);
-  --border-glow: rgba(0, 212, 255, 0.3);
+  /* Typography colors */
+  --text-primary: #f3efe6;
+  --text-secondary: #a7a298;
+  --text-muted: #6c6860;
 
-  /* Shadows */
-  --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 8px 32px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 30px rgba(108, 99, 255, 0.25);
-  --shadow-cyan: 0 0 20px rgba(0, 212, 255, 0.2);
+  /* Borders & Depth */
+  --border: rgba(243, 239, 230, 0.1);
+  --border-hover: rgba(224, 122, 60, 0.48);
+  --border-glow: rgba(45, 212, 191, 0.35);
 
-  /* Spacing */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 14px 40px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --shadow-3d: 0 22px 50px rgba(0, 0, 0, 0.7), 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-glow: 0 0 32px rgba(224, 122, 60, 0.18);
+  --shadow-cyan: 0 0 24px rgba(45, 212, 191, 0.16);
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
 
   /* Typography */
-  --font: 'Inter', system-ui, sans-serif;
+  --font: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
 
-  /* Transitions */
-  --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Motion */
+  --transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   --transition-fast: all 0.15s ease;
 }
 
@@ -67,24 +81,26 @@ body {
 /* ── Scrollbar ──────────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(108,99,255,0.35); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(108,99,255,0.55); }
+::-webkit-scrollbar-thumb { background: rgba(243, 239, 230, 0.16); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(224, 122, 60, 0.48); }
 
-/* ── Glass Utility ──────────────────────────────────────────────────────────── */
+/* ── Tactile Studio Surfaces ────────────────────────────────────────────────── */
 .glass {
   background: var(--bg-card);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
 }
 
 .glass-strong {
   background: var(--bg-glass);
-  backdrop-filter: blur(40px);
-  -webkit-backdrop-filter: blur(40px);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3d);
 }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────────── */
@@ -92,13 +108,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 20px;
+  padding: 10px 18px;
   border-radius: var(--radius-md);
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
   font-family: var(--font);
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   transition: var(--transition);
   text-decoration: none;
   white-space: nowrap;
@@ -106,40 +122,40 @@ body {
 
 .btn-primary {
   background: var(--gradient-main);
-  color: #fff;
-  box-shadow: 0 4px 20px rgba(108,99,255,0.35);
+  color: #110d0a;
+  box-shadow: 0 6px 20px rgba(224, 122, 60, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
-.btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 28px rgba(108,99,255,0.5);
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(224, 122, 60, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
-.btn-primary:active { transform: translateY(0); }
+.btn-primary:active:not(:disabled) { transform: translateY(0); }
 
 .btn-ghost {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.03);
   color: var(--text-secondary);
   border: 1px solid var(--border);
 }
 .btn-ghost:hover {
-  background: var(--bg-card-hover);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text-primary);
   border-color: var(--border-hover);
 }
 
 .btn-danger {
-  background: rgba(255,80,80,0.15);
-  color: #ff8080;
-  border: 1px solid rgba(255,80,80,0.3);
+  background: rgba(231, 111, 81, 0.14);
+  color: #f29a84;
+  border: 1px solid rgba(231, 111, 81, 0.35);
 }
 .btn-danger:hover {
-  background: rgba(255,80,80,0.25);
+  background: rgba(231, 111, 81, 0.24);
 }
 
 /* ── Inputs ─────────────────────────────────────────────────────────────────── */
 .input {
   width: 100%;
-  padding: 12px 16px;
-  background: rgba(255,255,255,0.05);
+  padding: 11px 14px;
+  background: rgba(9, 10, 14, 0.72);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   color: var(--text-primary);
@@ -147,79 +163,81 @@ body {
   font-size: 14px;
   transition: var(--transition);
   outline: none;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 .input::placeholder { color: var(--text-muted); }
 .input:focus {
-  border-color: var(--accent-purple);
-  box-shadow: 0 0 0 3px rgba(108,99,255,0.15);
-  background: rgba(108,99,255,0.05);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px rgba(224, 122, 60, 0.16), inset 0 2px 4px rgba(0, 0, 0, 0.35);
+  background: rgba(14, 16, 22, 0.9);
 }
 
 /* ── Animations ─────────────────────────────────────────────────────────────── */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes slideInRight {
-  from { opacity: 0; transform: translateX(20px); }
+  from { opacity: 0; transform: translateX(18px); }
   to   { opacity: 1; transform: translateX(0); }
 }
 @keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(108,99,255,0.3); }
-  50%       { box-shadow: 0 0 40px rgba(108,99,255,0.6); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.45); }
+  50%       { box-shadow: 0 0 0 6px rgba(45, 212, 191, 0); }
 }
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
-@keyframes gradient-shift {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
 @keyframes float {
   0%, 100% { transform: translateY(0); }
-  50%       { transform: translateY(-8px); }
+  50%       { transform: translateY(-6px); }
 }
 @keyframes typing-dot {
   0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
   40%           { transform: scale(1); opacity: 1; }
 }
 
-.fade-in   { animation: fadeIn 0.4s ease forwards; }
-.slide-in  { animation: slideInRight 0.4s ease forwards; }
+.fade-in   { animation: fadeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.slide-in  { animation: slideInRight 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
 /* ── Spinner ─────────────────────────────────────────────────────────────────── */
 .spinner {
   width: 20px;
   height: 20px;
-  border: 2px solid rgba(108,99,255,0.3);
-  border-top-color: var(--accent-purple);
+  border: 2px solid rgba(224, 122, 60, 0.25);
+  border-top-color: var(--accent-primary);
   border-radius: 50%;
   animation: spin 0.7s linear infinite;
 }
 
 /* ── ReactFlow overrides ────────────────────────────────────────────────────── */
-.react-flow__background { background: var(--bg-primary) !important; }
-.react-flow__edge-path { stroke: var(--accent-purple) !important; stroke-width: 2px; }
+.react-flow__background { background: transparent !important; }
+.react-flow__edge-path {
+  stroke: rgba(243, 239, 230, 0.24) !important;
+  stroke-width: 1.75px;
+}
 .react-flow__controls {
-  background: var(--bg-card) !important;
+  background: rgba(18, 20, 26, 0.9) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-md) !important;
+  backdrop-filter: blur(14px);
 }
 .react-flow__controls-button {
   background: transparent !important;
-  border: none !important;
+  border-bottom: 1px solid rgba(243, 239, 230, 0.06) !important;
   color: var(--text-secondary) !important;
   fill: var(--text-secondary) !important;
 }
+.react-flow__controls-button:last-child { border-bottom: none !important; }
 .react-flow__controls-button:hover {
-  background: var(--bg-card-hover) !important;
-  fill: var(--text-primary) !important;
+  background: rgba(224, 122, 60, 0.14) !important;
+  fill: var(--accent-primary) !important;
 }
 .react-flow__minimap {
-  background: var(--bg-card) !important;
+  background: rgba(18, 20, 26, 0.88) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-md) !important;
 }
 .react-flow__panel { background: transparent !important; }

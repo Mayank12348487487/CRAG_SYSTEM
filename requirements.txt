@@ -1,8 +1,6 @@
 fastapi
 gunicorn
 uvicorn[standard]
-motor
-pymongo
 python-jose[cryptography]
 passlib
 requests
@@ -11,12 +9,11 @@ bcrypt
 langchain
 langchain-community
 langchain-text-splitters
-langchain-huggingface
 langgraph
 duckduckgo-search
 tavily-python
 pypdf
-faiss-cpu
-pymupdf
+pillow
+numpy
 httpx
 python-multipart

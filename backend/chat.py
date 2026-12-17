@@ -7,22 +7,22 @@ from fastapi.responses import StreamingResponse
 import shutil
 import os
 from auth import get_current_user
-from database import messages_col
+from database import delete_user_messages, get_user_messages
 from models import ChatRequest, MessageOut
 from memory import get_short_term, get_long_term, save_turn, format_short_term
-from rag import get_graph, add_pdfs_to_index, clear_index, get_indexed_files, remove_pdf_from_index
+from ocr import is_supported_upload
+from rag import get_graph, add_documents_to_index, clear_index, get_indexed_files, remove_pdf_from_index
 import json
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 @router.get("/history", response_model=list[MessageOut])
 async def get_history(current_user: dict = Depends(get_current_user)):
-    user_id = str(current_user["_id"])
-    cursor = messages_col.find({"user_id": user_id}).sort("created_at", 1)
-    msgs = await cursor.to_list(length=200)
+    user_id = str(current_user["id"])
+    msgs = await get_user_messages(user_id, limit=200)
     return [
         MessageOut(
-            id=str(m["_id"]),
+            id=m["id"],
             role=m["role"],
             content=m["content"],
             created_at=m["created_at"],
@@ -37,7 +37,7 @@ async def send_message(body: ChatRequest, current_user: dict = Depends(get_curre
     """
     Run the CRAG graph and stream events back via SSE.
     """
-    user_id = str(current_user["_id"])
+    user_id = str(current_user["id"])
 
     # Load memory context
     short_term_msgs = await get_short_term(user_id)
@@ -50,12 +50,14 @@ async def send_message(body: ChatRequest, current_user: dict = Depends(get_curre
             yield f"data: {json.dumps({'type': 'start', 'message': 'Processing...'})}\n\n"
 
             # Prepare input state
+            target_sources = [body.selected_pdf] if body.selected_pdf else []
             state_input = {
                 "question": body.question,
                 "session_id": user_id,
                 "user_id": user_id,
                 "short_term_context": short_term_text,
                 "long_term_context": long_term_text,
+                "target_sources": target_sources,
                 "retrieved_context": [],
                 "filtered_context": "",
                 "web_context": "",         # populated by web_search_node if triggered
@@ -83,7 +85,7 @@ async def send_message(body: ChatRequest, current_user: dict = Depends(get_curre
 
                     if "final_answer" in node_output and node_output["final_answer"]:
                         final_answer = node_output["final_answer"]
-                    if "sources" in node_output and node_output["sources"]:
+                    if "sources" in node_output:
                         sources = node_output["sources"]
 
             # Persist turn to memory
@@ -107,7 +109,7 @@ async def send_message(body: ChatRequest, current_user: dict = Depends(get_curre
 @router.get("/memory")
 async def get_memory(current_user: dict = Depends(get_current_user)):
     """Return the user's long-term memory summary."""
-    user_id = str(current_user["_id"])
+    user_id = str(current_user["id"])
     summary = await get_long_term(user_id)
     return {"summary": summary or "No long-term memory yet."}
 
@@ -119,63 +121,74 @@ async def upload_documents(
     files: list[UploadFile] = File(...),
     current_user: dict = Depends(get_current_user)
 ):
-    user_id = str(current_user["_id"])   # ← was missing!
+    user_id = str(current_user["id"])
     import tempfile
-    import shutil
-    
+
+    tmp_dir = tempfile.mkdtemp(prefix="crag_upload_")
     file_paths = []
 
     for file in files:
-        if file.filename.endswith(".pdf"):
+        if file.filename and is_supported_upload(file.filename):
             try:
-                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
-                    shutil.copyfileobj(file.file, tmp)
-                    file_paths.append(tmp.name)
-                print(f"[Upload] Saved {file.filename} → {tmp.name}")
+                safe_name = os.path.basename(file.filename)
+                dest_path = os.path.join(tmp_dir, safe_name)
+                with open(dest_path, "wb") as out:
+                    shutil.copyfileobj(file.file, out)
+                file_paths.append(dest_path)
+                print(f"[Upload] Saved {safe_name} → {dest_path}")
             except Exception as e:
                 print(f"[Upload] Failed to save {file.filename}: {e}")
 
     if not file_paths:
-        raise HTTPException(status_code=400, detail="No valid PDF files received")
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        raise HTTPException(
+            status_code=400,
+            detail="No supported PDF or image files received (.pdf, .png, .jpg, .jpeg, .webp, .bmp, .tif, .tiff)",
+        )
 
     try:
-        chunks_added = add_pdfs_to_index(file_paths, user_id)
+        chunks_added = add_documents_to_index(file_paths, user_id)
+        if chunks_added == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="No readable text could be extracted from the uploaded file(s) (including OCR).",
+            )
         print(f"[Upload] Indexed {chunks_added} chunks for user {user_id}")
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"[Upload] Indexing failed for user {user_id}: {e}")
         raise HTTPException(status_code=500, detail=f"Indexing failed: {str(e)}")
     finally:
-        for path in file_paths:
-            try:
-                os.remove(path)
-            except:
-                pass
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
     return {"message": f"Successfully indexed {chunks_added} chunks from {len(file_paths)} file(s)"}
 
 
 @router.post("/clear_pdfs")
 async def clear_pdfs(current_user: dict = Depends(get_current_user)):
-    user_id = str(current_user["_id"])
-    clear_index(user_id)   # ← only clears THIS user's docs
+    user_id = str(current_user["id"])
+    clear_index(user_id)
     return {"message": "Knowledge base cleared."}
 
 
 @router.post("/clear_history")
 async def clear_history(current_user: dict = Depends(get_current_user)):
-    user_id = str(current_user["_id"])
-    await messages_col.delete_many({"user_id": user_id})
+    user_id = str(current_user["id"])
+    await delete_user_messages(user_id)
     return {"message": "Chat history cleared."}
+
 
 @router.get("/documents")
 async def get_documents(current_user: dict = Depends(get_current_user)):
-    user_id = str(current_user["_id"])
-    files = get_indexed_files(user_id)   # ← only shows THIS user's docs
+    user_id = str(current_user["id"])
+    files = get_indexed_files(user_id)
     return {"documents": files}
+
 
 @router.delete("/documents/{filename}")
 async def delete_document(filename: str, current_user: dict = Depends(get_current_user)):
-    user_id = str(current_user["_id"])
+    user_id = str(current_user["id"])
     deleted_count = remove_pdf_from_index(user_id, filename)
     if deleted_count == 0:
         raise HTTPException(status_code=404, detail="Document not found in index")

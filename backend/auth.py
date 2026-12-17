@@ -7,8 +7,12 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 import bcrypt
 from jose import JWTError, jwt
 from datetime import datetime, timedelta
-from bson import ObjectId
-from database import users_col
+from database import (
+    create_user,
+    find_user_by_email,
+    find_user_by_email_or_username,
+    find_user_by_id,
+)
 from models import UserRegister, UserLogin, UserOut, Token
 from dotenv import load_dotenv
 import os
@@ -32,12 +36,15 @@ def hash_password(password: str) -> str:
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(password.encode('utf-8'), salt).decode('utf-8')
 
+
 def verify_password(plain: str, hashed: str) -> bool:
     return bcrypt.checkpw(plain.encode('utf-8'), hashed.encode('utf-8'))
+
 
 def create_token(user_id: str) -> str:
     expire = datetime.utcnow() + timedelta(hours=JWT_EXPIRE_HOURS)
     return jwt.encode({"sub": user_id, "exp": expire}, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
 
 def decode_token(token: str) -> str:
     try:
@@ -49,7 +56,7 @@ def decode_token(token: str) -> str:
 
 async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     user_id = decode_token(credentials.credentials)
-    user = await users_col.find_one({"_id": ObjectId(user_id)})
+    user = await find_user_by_id(user_id)
     if not user:
         raise HTTPException(status_code=401, detail="User not found")
     return user
@@ -59,19 +66,15 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
 
 @router.post("/register", response_model=Token)
 async def register(body: UserRegister):
-    # Check duplicates
-    existing = await users_col.find_one({"$or": [{"email": body.email}, {"username": body.username}]})
+    existing = await find_user_by_email_or_username(body.email, body.username)
     if existing:
         raise HTTPException(status_code=400, detail="Email or username already taken")
 
-    user_doc = {
-        "username": body.username,
-        "email": body.email,
-        "password_hash": hash_password(body.password),
-        "created_at": datetime.utcnow()
-    }
-    result = await users_col.insert_one(user_doc)
-    user_id = str(result.inserted_id)
+    user_id = await create_user(
+        username=body.username,
+        email=body.email,
+        password_hash=hash_password(body.password),
+    )
     token = create_token(user_id)
 
     return Token(
@@ -82,11 +85,11 @@ async def register(body: UserRegister):
 
 @router.post("/login", response_model=Token)
 async def login(body: UserLogin):
-    user = await users_col.find_one({"email": body.email})
+    user = await find_user_by_email(body.email)
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
-    user_id = str(user["_id"])
+    user_id = str(user["id"])
     token = create_token(user_id)
 
     return Token(
@@ -98,7 +101,7 @@ async def login(body: UserLogin):
 @router.get("/me", response_model=UserOut)
 async def me(current_user: dict = Depends(get_current_user)):
     return UserOut(
-        id=str(current_user["_id"]),
+        id=str(current_user["id"]),
         username=current_user["username"],
         email=current_user["email"]
     )

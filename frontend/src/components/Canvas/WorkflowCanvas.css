@@ -3,97 +3,176 @@
   position: relative;
   overflow: hidden;
   height: 100%;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(224, 122, 60, 0.08) 0%, transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(45, 212, 191, 0.07) 0%, transparent 45%),
+    #0b0c0f;
 }
 
-/* Palette */
-.canvas-palette {
+.pipeline-stage-3d {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 3D Core Telemetry HUD */
+.telemetry-hud {
   position: absolute;
   top: 16px;
   left: 16px;
   z-index: 10;
-  padding: 12px;
-  min-width: 150px;
-  max-height: calc(100% - 32px);
-  overflow-y: auto;
-  border-radius: var(--radius-md);
-}
-.palette-title {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-  padding: 0 4px;
-}
-.palette-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 10px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  color: var(--text-secondary);
-  font-family: var(--font);
-  font-size: 12px;
-  cursor: pointer;
-  transition: var(--transition);
-  text-align: left;
-}
-.palette-item:hover {
-  background: var(--bg-card-hover);
-  border-color: var(--border);
-  color: var(--text-primary);
-  transform: translateX(2px);
+  gap: 10px;
+  padding: 6px 14px 6px 8px;
+  border-radius: 14px;
+  pointer-events: none;
 }
 
-/* Step Legend */
-.step-legend {
-  position: absolute;
-  bottom: 80px;
-  left: 16px;
-  z-index: 10;
-  padding: 14px 16px;
-  min-width: 260px;
-  max-width: 320px;
-  border-radius: var(--radius-md);
-}
-.legend-title {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent-cyan);
-  letter-spacing: 0.8px;
-  text-transform: uppercase;
-  margin-bottom: 10px;
-}
-.legend-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.telemetry-3d-canvas {
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
-  margin-top: 3px;
 }
-.legend-node {
+
+.telemetry-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.telemetry-title {
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-primary);
-  min-width: 60px;
+  letter-spacing: 0.08em;
+  color: var(--accent-brass);
 }
-.legend-log {
+
+.telemetry-sub {
+  font-family: var(--font-mono);
   font-size: 10px;
-  color: var(--text-muted);
-  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+/* Floating Add PDF Dock */
+.canvas-fab {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: rgba(18, 20, 26, 0.9);
+  padding: 7px 18px 7px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(243, 239, 230, 0.14);
+  box-shadow: var(--shadow-3d);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  z-index: 10;
+}
+
+.fab-btn {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fab-label {
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+/* Delete Modal & Upload Overlay */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  background: rgba(8, 9, 12, 0.8);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: all;
+}
+
+.modal-card {
+  max-width: 400px;
+  width: 90%;
+  padding: 28px;
+  text-align: center;
+  border-color: rgba(231, 111, 81, 0.35);
+  animation: scaleUp 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-icon-wrap {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(231, 111, 81, 0.14);
+  border: 1px solid rgba(231, 111, 81, 0.35);
+  color: var(--accent-coral);
+}
+
+.modal-title {
+  font-family: var(--font-display);
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  font-size: 19px;
+}
+
+.modal-copy {
+  color: var(--text-secondary);
+  margin-bottom: 22px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.modal-copy strong { color: var(--accent-coral); }
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.upload-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(11, 12, 15, 0.92);
+  backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  pointer-events: all;
+}
+
+.upload-spinner {
+  width: 44px;
+  height: 44px;
 }
 
 @keyframes scaleUp {
-  from { transform: scale(0.9); opacity: 0; }
+  from { transform: scale(0.92); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }

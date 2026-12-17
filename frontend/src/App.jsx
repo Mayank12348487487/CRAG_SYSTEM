@@ -16,14 +16,16 @@ export default function App() {
         position="top-right"
         toastOptions={{
           style: {
-            background: 'rgba(13,13,43,0.95)',
-            color: '#f0f0ff',
-            border: '1px solid rgba(108,99,255,0.3)',
-            backdropFilter: 'blur(20px)',
-            fontFamily: 'Inter, sans-serif',
+            background: 'rgba(18, 20, 26, 0.96)',
+            color: '#f3efe6',
+            border: '1px solid rgba(224, 122, 60, 0.35)',
+            backdropFilter: 'blur(18px)',
+            fontFamily: 'Plus Jakarta Sans, sans-serif',
+            fontSize: '13px',
+            boxShadow: '0 14px 34px rgba(0, 0, 0, 0.6)',
           },
-          success: { iconTheme: { primary: '#00ffaa', secondary: '#07071a' } },
-          error: { iconTheme: { primary: '#ff8080', secondary: '#07071a' } },
+          success: { iconTheme: { primary: '#2dd4bf', secondary: '#0b0c0f' } },
+          error: { iconTheme: { primary: '#e76f51', secondary: '#0b0c0f' } },
         }}
       />
       <Routes>

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { toast } from 'react-hot-toast'
+import { Brain, ChevronLeft, ChevronRight, Cpu, FileText, Send, Trash2 } from 'lucide-react'
 import { useChatStore, useAuthStore } from '../../store'
 import api from '../../api'
 import './ChatSidebar.css'
@@ -10,6 +11,7 @@ export default function ChatSidebar() {
   const {
     isSidebarOpen, toggleSidebar,
     messages, setMessages, addMessage,
+    documents, selectedPdf, setSelectedPdf,
     isLoading, setLoading,
     addStep, clearSteps,
     memorySummary, setMemorySummary,
@@ -18,11 +20,7 @@ export default function ChatSidebar() {
 
   const [input, setInput] = useState('')
   const [showMemory, setShowMemory] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
   const messagesEndRef = useRef(null)
-  
-  const fileInputRef = useRef(null)
-  const folderInputRef = useRef(null)
 
   useEffect(() => {
     fetchMessages()
@@ -35,7 +33,7 @@ export default function ChatSidebar() {
 
   const fetchMessages = async () => {
     try {
-      const { data } = await api.get(`/chat/history`)
+      const { data } = await api.get('/chat/history')
       setMessages(data)
     } catch (err) {
       console.error('Failed to load messages', err)
@@ -46,7 +44,7 @@ export default function ChatSidebar() {
     try {
       const { data } = await api.get('/chat/memory')
       setMemorySummary(data.summary)
-    } catch (err) {}
+    } catch {}
   }
 
   const sendMessage = async () => {
@@ -60,14 +58,18 @@ export default function ChatSidebar() {
     addMessage({ role: 'user', content: question, id: Date.now(), created_at: new Date() })
 
     try {
-      const baseUrl = import.meta.env.VITE_API_URL || '';
+      const baseUrl = import.meta.env.VITE_API_URL || ''
       const response = await fetch(`${baseUrl}/api/chat/send`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${localStorage.getItem('token')}`,
         },
-        body: JSON.stringify({ question, session_id: 'default' }), // Keep dummy for backward compat if needed
+        body: JSON.stringify({
+          question,
+          selected_pdf: selectedPdf || null,
+          session_id: 'default',
+        }),
       })
 
       const reader = response.body.getReader()
@@ -82,7 +84,7 @@ export default function ChatSidebar() {
         if (done) break
 
         const chunk = decoder.decode(value, { stream: true })
-        const lines = chunk.split('\n').filter(l => l.startsWith('data: '))
+        const lines = chunk.split('\n').filter((l) => l.startsWith('data: '))
 
         for (const line of lines) {
           try {
@@ -93,11 +95,11 @@ export default function ChatSidebar() {
             } else if (evt.type === 'done') {
               assistantMsg = evt.answer
               useChatStore.setState((s) => ({
-                messages: s.messages.map(m =>
+                messages: s.messages.map((m) =>
                   m.id === assistantId
                     ? { ...m, content: assistantMsg, sources: evt.sources }
-                    : m
-                )
+                    : m,
+                ),
               }))
             } else if (evt.type === 'error') {
               toast.error(evt.message)
@@ -107,7 +109,7 @@ export default function ChatSidebar() {
       }
 
       await fetchMemory()
-    } catch (err) {
+    } catch {
       toast.error('Failed to send message')
     } finally {
       setLoading(false)
@@ -121,71 +123,13 @@ export default function ChatSidebar() {
     }
   }
 
-  const handleFileUpload = async (e) => {
-    const files = e.target.files
-    if (!files || files.length === 0) return
-
-    const formData = new FormData()
-    const rejectedFiles = []
-    let pdfCount = 0
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i]
-      if (file.name.toLowerCase().endsWith('.pdf')) {
-        formData.append('files', file)
-        pdfCount++
-      } else {
-        rejectedFiles.push(file.name)
-      }
-    }
-
-    // Notify about rejected files
-    if (rejectedFiles.length > 0) {
-      const names = rejectedFiles.length <= 3
-        ? rejectedFiles.join(', ')
-        : `${rejectedFiles.slice(0, 3).join(', ')} +${rejectedFiles.length - 3} more`
-      toast.error(
-        `❌ Only PDF files are supported.\nRejected: ${names}`,
-        { duration: 5000, style: { whiteSpace: 'pre-line' } }
-      )
-    }
-
-    // Stop if no valid PDFs at all
-    if (pdfCount === 0) {
-      e.target.value = ''
-      return
-    }
-
-    setIsUploading(true)
-    const uploadToast = toast.loading(`Uploading ${pdfCount} PDF${pdfCount > 1 ? 's' : ''}...`)
-    try {
-      const { data } = await api.post('/chat/upload', formData)
-      toast.success(data.message, { id: uploadToast })
-    } catch (err) {
-      const detail = err.response?.data?.detail || 'Failed to upload files'
-      toast.error(detail, { id: uploadToast })
-    } finally {
-      setIsUploading(false)
-      e.target.value = ''
-    }
-  }
-
-  const handleClearPdfs = async () => {
-    try {
-        await api.post('/chat/clear_pdfs')
-        toast.success('Knowledge base cleared!')
-    } catch (err) {
-        toast.error('Failed to clear PDFs')
-    }
-  }
-  
   const handleClearHistory = async () => {
     try {
-        await api.post('/chat/clear_history')
-        setMessages([])
-        toast.success('Chat history cleared!')
-    } catch (err) {
-        toast.error('Failed to clear history')
+      await api.post('/chat/clear_history')
+      setMessages([])
+      toast.success('Chat history cleared')
+    } catch {
+      toast.error('Failed to clear history')
     }
   }
 
@@ -195,28 +139,45 @@ export default function ChatSidebar() {
         id="sidebar-toggle"
         className={`sidebar-toggle-btn ${isSidebarOpen ? 'open' : ''}`}
         onClick={toggleSidebar}
+        title={isSidebarOpen ? 'Collapse chat' : 'Open chat'}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          {isSidebarOpen ? <path d="M9 18l6-6-6-6" /> : <path d="M15 18l-6-6 6-6" />}
-        </svg>
+        {isSidebarOpen ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
       </button>
 
-      <div className={`chat-sidebar glass-strong ${isSidebarOpen ? 'open' : ''}`}>
+      <aside className={`chat-sidebar glass-strong ${isSidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-header">
           <div className="sidebar-title-row">
-            <h2 className="sidebar-title">🤖 AI Chat</h2>
+            <div className="sidebar-title-group">
+              <span className="sidebar-title-icon">
+                <Cpu size={15} />
+              </span>
+              <h2 className="sidebar-title">Query Console</h2>
+            </div>
             <div className="sidebar-actions">
-              <button className="icon-btn" onClick={() => setShowMemory(!showMemory)} title="View memory">🧠</button>
+              <button
+                className={`icon-btn ${showMemory ? 'active' : ''}`}
+                onClick={() => setShowMemory(!showMemory)}
+                title="View long-term memory"
+              >
+                <Brain size={15} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={handleClearHistory}
+                title="Clear chat history"
+              >
+                <Trash2 size={15} />
+              </button>
             </div>
           </div>
 
           {showMemory && (
             <div className="memory-panel slide-in">
-              <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px'}}>
-                 <p className="memory-title" style={{margin: 0}}>🧠 Long-term Memory</p>
-                 <button onClick={handleClearHistory} style={{background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer', fontSize: '12px'}}>Clear Chat</button>
+              <div className="memory-header-row">
+                <p className="memory-title">Long-Term Memory</p>
+                <span className="memory-badge">SQLite</span>
               </div>
-              <p className="memory-text">{memorySummary || 'No memory yet — start chatting!'}</p>
+              <p className="memory-text">{memorySummary || 'No memory yet — start a conversation.'}</p>
             </div>
           )}
         </div>
@@ -224,28 +185,23 @@ export default function ChatSidebar() {
         <div className="messages-area">
           {messages.length === 0 && (
             <div className="no-session">
-              <div style={{
-                width: '64px', height: '64px', borderRadius: '50%',
-                background: 'linear-gradient(135deg, #6c63ff, #a78bfa)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '28px', fontWeight: 700, color: '#fff',
-                margin: '0 auto 16px',
-                boxShadow: '0 4px 20px rgba(108,99,255,0.4)'
-              }}>
-                {user?.username?.[0]?.toUpperCase() || '👋'}
+              <div className="empty-avatar">
+                {user?.username?.[0]?.toUpperCase() || 'U'}
               </div>
-              <p style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 6px' }}>
-                Welcome back, {user?.username || 'there'}! 👋
+              <p className="empty-title">
+                Ready, {user?.username || 'Operator'}
               </p>
-              <p style={{ fontSize: '13px', opacity: 0.6, margin: 0 }}>
-                Upload a PDF and start asking questions — I'm ready to help.
+              <p className="empty-sub">
+                Upload PDFs or images on the canvas, pick a scope below if needed, and ask questions.
               </p>
             </div>
           )}
 
           {messages.map((m) => (
             <div key={m.id} className={`message ${m.role === 'user' ? 'user-msg' : 'assistant-msg'} fade-in`}>
-              <div className="msg-avatar">{m.role === 'user' ? (user?.username?.[0]?.toUpperCase() || 'U') : '🤖'}</div>
+              <div className="msg-avatar">
+                {m.role === 'user' ? (user?.username?.[0]?.toUpperCase() || 'U') : <Cpu size={14} />}
+              </div>
               <div className="msg-content">
                 {m.content === '...' ? (
                   <div className="typing-indicator"><span /><span /><span /></div>
@@ -254,7 +210,12 @@ export default function ChatSidebar() {
                 )}
                 {m.sources?.length > 0 && (
                   <div className="msg-sources">
-                    {m.sources.map((s, i) => <span key={i} className="source-tag">📄 {s}</span>)}
+                    {m.sources.map((s, i) => (
+                      <span key={i} className="source-tag">
+                        <FileText size={10} />
+                        {s}
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
@@ -265,11 +226,31 @@ export default function ChatSidebar() {
 
         <div className="chat-input-area">
           {isLoading && <div className="loading-bar"><div className="loading-fill" /></div>}
+          {documents.length > 0 && (
+            <div className="pdf-scope-row">
+              <label htmlFor="pdf-scope-select" className="pdf-scope-label">
+                <FileText size={12} />
+                <span>Scope</span>
+              </label>
+              <select
+                id="pdf-scope-select"
+                className="pdf-scope-select"
+                value={selectedPdf}
+                onChange={(e) => setSelectedPdf(e.target.value)}
+                disabled={isLoading}
+              >
+                <option value="">All Docs ({documents.length}) — auto-detect by name</option>
+                {documents.map((doc) => (
+                  <option key={doc} value={doc}>{doc}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="chat-input-row">
             <textarea
               id="chat-input"
               className="chat-textarea"
-              placeholder="Ask anything… (Enter to send)"
+              placeholder="Ask about an uploaded PDF or image... (Enter to send)"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -277,13 +258,11 @@ export default function ChatSidebar() {
               rows={2}
             />
             <button id="btn-send" className="send-btn" onClick={sendMessage} disabled={!input.trim() || isLoading}>
-              {isLoading
-                ? <span className="spinner" />
-                : <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>}
+              {isLoading ? <span className="spinner" /> : <Send size={16} />}
             </button>
           </div>
         </div>
-      </div>
+      </aside>
     </>
   )
 }

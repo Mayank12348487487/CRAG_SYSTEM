@@ -29,11 +29,16 @@ export const useAuthStore = create((set) => ({
 export const useChatStore = create((set, get) => ({
   messages: [],
   documents: [],
+  selectedPdf: '',
   isLoading: false,
   isSidebarOpen: true,
   stepLog: [],
   memorySummary: '',
-  setDocuments: (docs) => set({ documents: docs }),
+  setDocuments: (docs) => set((s) => ({
+    documents: docs,
+    selectedPdf: s.selectedPdf && docs.includes(s.selectedPdf) ? s.selectedPdf : '',
+  })),
+  setSelectedPdf: (pdf) => set({ selectedPdf: pdf }),
   setMessages: (messages) => set({ messages }),
   addMessage: (msg) => set((s) => ({ messages: [...s.messages, msg] })),
   setLoading: (v) => set({ isLoading: v }),

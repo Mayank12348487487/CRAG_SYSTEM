@@ -15,16 +15,16 @@ export default function Dashboard() {
         const msgsRes = await api.get('/chat/history')
         const hasDocs = docsRes.data.documents?.length > 0
         const hasMsgs = msgsRes.data.length > 0
-        
+
         if (hasDocs || hasMsgs) {
           setInitMode('loading')
           setTimeout(() => {
             setInitMode('done')
-          }, 2500)
+          }, 900)
         } else {
           setInitMode('done')
         }
-      } catch (err) {
+      } catch {
         setInitMode('done')
       }
     }
@@ -34,19 +34,31 @@ export default function Dashboard() {
   return (
     <div className="dashboard">
       {initMode === 'loading' && (
-        <div style={{
-          position: 'fixed', inset: 0, zIndex: 10000, 
-          background: 'rgba(7,7,26,0.95)', backdropFilter: 'blur(20px)',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-          color: '#fff', fontSize: '24px', fontWeight: 600
-        }}>
-          <div className="spinner" style={{width: '50px', height: '50px', marginBottom: '20px', borderTopColor: '#6c63ff'}} />
-          Getting your stuff ready...
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            background: 'rgba(11, 12, 15, 0.94)',
+            backdropFilter: 'blur(20px)',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '16px',
+            color: '#f3efe6',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontSize: '20px',
+            fontWeight: 600,
+          }}
+        >
+          <div className="spinner" style={{ width: '44px', height: '44px' }} />
+          Restoring workspace state...
         </div>
       )}
-      
+
       <Navbar />
-      <div className="dashboard-body" style={{ opacity: initMode === 'checking' ? 0 : 1, transition: 'opacity 0.3s' }}>
+      <div className="dashboard-body" style={{ opacity: initMode === 'checking' ? 0 : 1, transition: 'opacity 0.25s' }}>
         <WorkflowCanvas />
         <ChatSidebar />
       </div>

@@ -29,6 +29,7 @@ class Token(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str
+    selected_pdf: Optional[str] = None
 
 class MessageOut(BaseModel):
     id: str
