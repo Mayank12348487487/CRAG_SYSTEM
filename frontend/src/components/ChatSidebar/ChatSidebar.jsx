@@ -72,37 +72,55 @@ export default function ChatSidebar() {
         }),
       })
 
+      if (!response.ok || !response.body) {
+        throw new Error(`HTTP ${response.status}`)
+      }
+
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
       let assistantMsg = ''
+      let sseBuffer = ''
 
       const assistantId = Date.now() + 1
       addMessage({ role: 'assistant', content: '...', id: assistantId, created_at: new Date() })
+
+      const updateAssistant = (content, sources) => {
+        useChatStore.setState((s) => ({
+          messages: s.messages.map((m) =>
+            m.id === assistantId
+              ? { ...m, content, ...(sources !== undefined ? { sources } : {}) }
+              : m,
+          ),
+        }))
+      }
 
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
 
-        const chunk = decoder.decode(value, { stream: true })
-        const lines = chunk.split('\n').filter((l) => l.startsWith('data: '))
+        sseBuffer += decoder.decode(value, { stream: true })
+        const lines = sseBuffer.split('\n')
+        sseBuffer = lines.pop() || ''
 
-        for (const line of lines) {
+        for (const rawLine of lines) {
+          const line = rawLine.trim()
+          if (!line.startsWith('data: ')) continue
           try {
             const evt = JSON.parse(line.slice(6))
 
             if (evt.type === 'step') {
               addStep({ node: evt.node, log: evt.log })
+            } else if (evt.type === 'token') {
+              assistantMsg += evt.token
+              updateAssistant(assistantMsg)
             } else if (evt.type === 'done') {
-              assistantMsg = evt.answer
-              useChatStore.setState((s) => ({
-                messages: s.messages.map((m) =>
-                  m.id === assistantId
-                    ? { ...m, content: assistantMsg, sources: evt.sources }
-                    : m,
-                ),
-              }))
+              assistantMsg = evt.answer || assistantMsg
+              updateAssistant(assistantMsg, evt.sources)
             } else if (evt.type === 'error') {
               toast.error(evt.message)
+              if (!assistantMsg) {
+                updateAssistant(`Error: ${evt.message}`, [])
+              }
             }
           } catch (_) {}
         }

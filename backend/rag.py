@@ -124,23 +124,30 @@ def get_model():
                 self.fallback_model = fallback_model
                 self._client = httpx.Client(timeout=60.0)
 
+            def _candidate_models(self) -> List[str]:
+                candidates = [self.model_name]
+                if "openrouter.ai" in self.endpoint and self.fallback_model and self.fallback_model != self.model_name:
+                    candidates.append(self.fallback_model)
+                return candidates
+
+            def _headers(self) -> dict:
+                return {
+                    "Authorization": f"Bearer {self.api_key}",
+                    "Content-Type": "application/json",
+                }
+
             def invoke(self, prompt) -> AIMessage:
                 import time
 
                 content = prompt if isinstance(prompt, str) else str(prompt)
-                candidates = [self.model_name]
-                if "openrouter.ai" in self.endpoint and self.fallback_model and self.fallback_model != self.model_name:
-                    candidates.append(self.fallback_model)
-
+                candidates = self._candidate_models()
                 last_resp = None
+
                 for idx, candidate in enumerate(candidates):
                     for attempt in range(2):
                         resp = self._client.post(
                             self.endpoint,
-                            headers={
-                                "Authorization": f"Bearer {self.api_key}",
-                                "Content-Type": "application/json",
-                            },
+                            headers=self._headers(),
                             json={
                                 "model": candidate,
                                 "messages": [{"role": "user", "content": content}],
@@ -162,6 +169,67 @@ def get_model():
                         print(f"[RAG] {candidate} rate-limited (429), retrying with {candidates[idx + 1]}...")
 
                 raise RuntimeError(f"DeepSeek API error ({last_resp.status_code}): {last_resp.text}")
+
+            def stream(self, prompt):
+                import json
+                import time
+
+                content = prompt if isinstance(prompt, str) else str(prompt)
+                candidates = self._candidate_models()
+                last_status = 500
+                last_error = ""
+
+                for idx, candidate in enumerate(candidates):
+                    for attempt in range(2):
+                        emitted_any = False
+                        with self._client.stream(
+                            "POST",
+                            self.endpoint,
+                            headers=self._headers(),
+                            json={
+                                "model": candidate,
+                                "messages": [{"role": "user", "content": content}],
+                                "temperature": 0.2,
+                                "stream": True,
+                            },
+                        ) as resp:
+                            if resp.status_code == 429:
+                                last_status = resp.status_code
+                                last_error = resp.read().decode("utf-8", errors="replace")
+                                if attempt == 0:
+                                    time.sleep(1.0)
+                                    continue
+                                break
+                            if resp.status_code >= 400:
+                                err_body = resp.read().decode("utf-8", errors="replace")
+                                raise RuntimeError(f"DeepSeek API error ({resp.status_code}): {err_body}")
+
+                            for line in resp.iter_lines():
+                                if not line or not line.startswith("data: "):
+                                    continue
+                                payload = line[6:].strip()
+                                if payload == "[DONE]":
+                                    return
+                                try:
+                                    chunk = json.loads(payload)
+                                except Exception:
+                                    continue
+                                choices = chunk.get("choices") or []
+                                if not choices:
+                                    continue
+                                delta = choices[0].get("delta") or {}
+                                token = delta.get("content")
+                                if token:
+                                    emitted_any = True
+                                    yield token
+
+                            if emitted_any:
+                                return
+                            return
+                    if idx + 1 < len(candidates):
+                        print(f"[RAG] {candidate} rate-limited (429), streaming with {candidates[idx + 1]}...")
+
+                raise RuntimeError(f"DeepSeek API error ({last_status}): {last_error}")
 
         _model = DeepSeekChatModel(
             api_key=api_key,
@@ -508,11 +576,10 @@ def decide_chatter(state: CRAGState):
     return "chatter" if state.get("is_chatter") else "rag"
 
 
-def generate_chatter(state: CRAGState):
+def build_chatter_prompt(state: CRAGState) -> str:
     question = state["question"]
     short_term = state.get("short_term_context", "")
     long_term = state.get("long_term_context", "")
-    step_log = state.get("step_log", [])
 
     memory_section = ""
     if long_term:
@@ -520,12 +587,15 @@ def generate_chatter(state: CRAGState):
     if short_term:
         memory_section += f"\nPrevious conversation:\n{short_term}\n"
 
-    prompt = f"""You are a friendly, helpful AI assistant. Answer the following conversational message naturally.
+    return f"""You are a friendly, helpful AI assistant. Answer the following conversational message naturally.
 {memory_section}
 User: {question}
 Assistant:"""
 
-    response = get_model().invoke(prompt)
+
+def generate_chatter(state: CRAGState):
+    step_log = state.get("step_log", [])
+    response = get_model().invoke(build_chatter_prompt(state))
     return {
         "final_answer": response.content,
         "step_log": step_log + ["generate_chatter: responded to chatter"]
@@ -701,12 +771,11 @@ def web_search_node(state: CRAGState):
     }
 
 
-def generate_answer(state: CRAGState):
+def build_answer_prompt(state: CRAGState) -> str:
     question = state["question"]
     short_term = state.get("short_term_context", "")
     long_term = state.get("long_term_context", "")
     target_sources = state.get("target_sources") or []
-    step_log = state.get("step_log", [])
 
     pdf_chunks = [
         f"### {_format_chunk_label(d)}\n{d.page_content}"
@@ -737,7 +806,7 @@ def generate_answer(state: CRAGState):
         else "Each excerpt is labeled with `[Source: <filename>]`. Keep facts from different PDFs strictly separate, never mix details across PDFs, and cite the source PDF filename when answering."
     )
 
-    prompt = f"""You are an expert document assistant.
+    return f"""You are an expert document assistant.
 {memory_section}
 Answer the following question strictly using ONLY the Document Knowledge excerpts below.
 - Do NOT use outside or general knowledge that is not in the excerpts.
@@ -750,11 +819,90 @@ Question: {question}
 
 Answer:"""
 
-    response = get_model().invoke(prompt)
+
+def generate_answer(state: CRAGState):
+    step_log = state.get("step_log", [])
+    response = get_model().invoke(build_answer_prompt(state))
     return {
         "final_answer": response.content,
         "step_log": step_log + ["generate: answer produced"]
     }
+
+
+async def _stream_llm_tokens(prompt: str):
+    """Stream tokens from the synchronous DeepSeek client without blocking the event loop."""
+    import asyncio
+    import threading
+
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue()
+
+    def _worker():
+        try:
+            for token in get_model().stream(prompt):
+                loop.call_soon_threadsafe(queue.put_nowait, ("token", token))
+        except Exception as exc:
+            loop.call_soon_threadsafe(queue.put_nowait, ("error", exc))
+        finally:
+            loop.call_soon_threadsafe(queue.put_nowait, ("end", None))
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+    while True:
+        kind, payload = await queue.get()
+        if kind == "token":
+            yield payload
+        elif kind == "error":
+            raise payload
+        else:
+            break
+
+
+async def stream_crag_events(state_input: dict):
+    """Run CRAG routing/retrieval/grading and stream LLM answer tokens in real time."""
+    import asyncio
+
+    state = dict(state_input)
+
+    def _apply_step(node_name: str, out: dict) -> dict:
+        state.update(out)
+        logs = state.get("step_log") or []
+        return {"type": "step", "node": node_name, "log": logs[-1] if logs else ""}
+
+    out = await asyncio.to_thread(detect_chatter, state)
+    yield _apply_step("detect_chatter", out)
+
+    if decide_chatter(state) == "chatter":
+        prompt = build_chatter_prompt(state)
+        chunks: List[str] = []
+        async for token in _stream_llm_tokens(prompt):
+            chunks.append(token)
+            yield {"type": "token", "token": token}
+        answer = "".join(chunks).strip()
+        yield {"type": "step", "node": "generate_chatter", "log": "generate_chatter: streamed response"}
+        yield {"type": "done", "answer": answer, "sources": []}
+        return
+
+    out = await asyncio.to_thread(retrieve_node, state)
+    yield _apply_step("retrieve", out)
+
+    out = await asyncio.to_thread(grade_documents, state)
+    yield _apply_step("grade", out)
+
+    if decide_after_grade(state) == "out_of_context":
+        out = await asyncio.to_thread(out_of_context_node, state)
+        yield _apply_step("out_of_context", out)
+        yield {"type": "done", "answer": state["final_answer"], "sources": []}
+        return
+
+    prompt = build_answer_prompt(state)
+    chunks = []
+    async for token in _stream_llm_tokens(prompt):
+        chunks.append(token)
+        yield {"type": "token", "token": token}
+    answer = "".join(chunks).strip()
+    yield {"type": "step", "node": "generate", "log": "generate: streamed answer"}
+    yield {"type": "done", "answer": answer, "sources": state.get("sources", [])}
 
 
 # ─── Graph ─────────────────────────────────────────────────────────────────────

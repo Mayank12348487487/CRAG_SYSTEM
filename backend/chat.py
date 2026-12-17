@@ -11,7 +11,13 @@ from database import delete_user_messages, get_user_messages
 from models import ChatRequest, MessageOut
 from memory import get_short_term, get_long_term, save_turn, format_short_term
 from ocr import is_supported_upload
-from rag import get_graph, add_documents_to_index, clear_index, get_indexed_files, remove_pdf_from_index
+from rag import (
+    add_documents_to_index,
+    clear_index,
+    get_indexed_files,
+    remove_pdf_from_index,
+    stream_crag_events,
+)
 import json
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
@@ -69,30 +75,18 @@ async def send_message(body: ChatRequest, current_user: dict = Depends(get_curre
                 "step_log": []
             }
 
-            # Stream graph steps
+            # Stream CRAG steps and LLM answer tokens
             final_answer = ""
             sources = []
 
-            async for event in get_graph().astream(state_input):
-                for node_name, node_output in event.items():
-                    # Emit step event
-                    step_info = {
-                        "type": "step",
-                        "node": node_name,
-                        "log": node_output.get("step_log", [])[-1] if node_output.get("step_log") else "",
-                    }
-                    yield f"data: {json.dumps(step_info)}\n\n"
-
-                    if "final_answer" in node_output and node_output["final_answer"]:
-                        final_answer = node_output["final_answer"]
-                    if "sources" in node_output:
-                        sources = node_output["sources"]
-
-            # Persist turn to memory
-            await save_turn(user_id, body.question, final_answer, sources)
-
-            # Emit final answer
-            yield f"data: {json.dumps({'type': 'done', 'answer': final_answer, 'sources': sources})}\n\n"
+            async for evt in stream_crag_events(state_input):
+                if evt.get("type") == "done":
+                    final_answer = evt.get("answer", "")
+                    sources = evt.get("sources", [])
+                    await save_turn(user_id, body.question, final_answer, sources)
+                    yield f"data: {json.dumps(evt)}\n\n"
+                else:
+                    yield f"data: {json.dumps(evt)}\n\n"
 
         except Exception as e:
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
